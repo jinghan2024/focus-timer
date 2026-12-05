@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>专心 · 学习计时器</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("scoutTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 4px; }
+    .shell { max-width: 960px; margin: auto; padding: 32px 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
+    .mark { width: 32px; height: 32px; border: 2px solid var(--cp-accent); border-radius: 50%; display: grid; place-items: center; color: var(--cp-accent); font-size: 16px; }
+    .theme { border: 1px solid var(--cp-border); background: var(--cp-bg-elevated); color: var(--cp-text-muted); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+    .intro { text-align: center; margin: 48px 0 28px; }
+    .eyebrow { color: var(--cp-accent); font-size: 12px; letter-spacing: 3px; font-weight: 600; }
+    h1 { font-size: clamp(26px, 5vw, 36px); letter-spacing: 1px; margin: 12px 0; font-weight: 650; }
+    .intro p { color: var(--cp-text-muted); font-size: 14px; line-height: 1.8; margin: 0; }
+    main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; }
+    .card { background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; }
+    .timer-card { text-align: center; padding: 32px 24px 24px; }
+    .badge { display: inline-block; border-radius: 10px; padding: 6px 12px; background: var(--cp-accent-soft); color: var(--cp-accent); font-size: 13px; font-weight: 600; }
+    .dial { position: relative; width: min(336px, 100%); aspect-ratio: 1; margin: 20px auto; }
+    .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .track { fill: none; stroke: var(--cp-surface-soft); stroke-width: 5; }
+    .progress { fill: none; stroke: var(--cp-accent); stroke-width: 5; stroke-linecap: round; }
+    .dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+    #clock { font-size: clamp(72px, 20vw, 104px); font-weight: 600; letter-spacing: -4px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    #clock-label { color: var(--cp-text-muted); font-size: 13px; }
+    #message { color: var(--cp-text-muted); min-height: 22px; font-size: 14px; line-height: 1.6; margin: 0 0 24px; }
+    .controls { display: flex; justify-content: center; gap: 12px; }
+    .controls button { border-radius: 10px; padding: 12px 20px; font-weight: 600; font-size: 14px; border: 1px solid var(--cp-border); }
+    #toggle { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-accent-fg); min-width: 156px; }
+    #toggle:hover { background: var(--cp-accent-hover); }
+    #reset { background: var(--cp-surface); color: var(--cp-text-muted); }
+    .sound { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; font-size: 12px; color: var(--cp-text-muted); cursor: pointer; }
+    .sound input { accent-color: var(--cp-accent); width: 16px; height: 16px; margin: 0; }
+    .plan { padding: 24px; display: flex; flex-direction: column; }
+    .plan-heading { display: flex; align-items: center; justify-content: space-between; }
+    h2 { font-size: 16px; margin: 0; font-weight: 600; }
+    #round-count { font-size: 12px; color: var(--cp-text-muted); }
+    .rounds { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 12px; }
+    .round { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--cp-border); border-radius: 10px; }
+    .round.active { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+    .round-number { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--cp-surface-soft); font-size: 12px; color: var(--cp-text-muted); }
+    .active .round-number { background: var(--cp-accent); color: var(--cp-accent-fg); }
+    .done .round-number { color: var(--cp-success); }
+    .round strong { font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+    .round small { font-size: 11px; color: var(--cp-text-muted); }
+    .summary { margin-top: auto; border-top: 1px solid var(--cp-border); padding-top: 20px; display: flex; justify-content: space-between; gap: 12px; }
+    .summary strong { display: block; font-size: 22px; font-weight: 600; }
+    .summary span { display: block; color: var(--cp-text-muted); font-size: 11px; margin-top: 4px; }
+    .tip { margin: 20px 0 0; padding: 16px 20px; border-radius: 10px; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border); color: var(--cp-text-muted); font-size: 12px; line-height: 1.8; text-align: center; }
+    footer { text-align: center; color: var(--cp-text-soft); font-size: 11px; margin-top: 24px; line-height: 1.8; }
+    @media (max-width: 650px) {
+      .shell { padding: 20px 16px; }
+      .intro { margin-top: 32px; }
+      main { grid-template-columns: 1fr; }
+      .rounds { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .plan { padding: 20px; }
+      .round { padding: 10px; gap: 8px; }
+    }
+    @media (min-width: 900px) {
+      .shell { max-width: none; padding: 20px 24px; }
+      .intro { display: none; }
+      main { grid-template-columns: 1fr; margin-top: 16px; }
+      .timer-card { min-height: calc(100dvh - 96px); padding: 20px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .badge { font-size: 16px; }
+      .dial { width: 100%; min-height: 68dvh; aspect-ratio: auto; margin: 8px 0; flex: 1; }
+      .dial svg { display: none; }
+      .dial-center { gap: 16px; }
+      #clock { font-size: calc(min(29vw, 58dvh) * 2 / 3); letter-spacing: -0.055em; line-height: 1; }
+      #clock-label { font-size: 18px; }
+      #message { margin-bottom: 16px; }
+      .sound { margin-top: 16px; }
+      .rounds { grid-template-columns: repeat(4, 1fr); margin-bottom: 0; }
+      .summary { display: none; }
+    }
+    @media (prefers-reduced-motion: no-preference) { button { transition: background 0.15s; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true">◷</span>专心</div>
+      <button class="theme" id="theme" type="button" aria-label="切换明暗主题">切换明暗</button>
+    </header>
+    <div class="intro">
+      <div class="eyebrow">ONE SESSION AT A TIME</div>
+      <h1>把这一刻，留给学习。</h1>
+      <p>专注 30 分钟，休息 5 分钟。<br>不必一口气走很远，只要认真完成这一轮。</p>
+    </div>
+    <main>
+      <section class="card timer-card" aria-label="学习计时器">
+        <div class="badge" id="phase" role="status" aria-live="polite">第 1 轮 · 专注学习</div>
+        <div class="dial">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="track" cx="120" cy="120" r="110"/>
+            <circle class="progress" id="progress" cx="120" cy="120" r="110" stroke-dasharray="691.1504" stroke-dashoffset="0"/>
+          </svg>
+          <div class="dial-center">
+            <div id="clock" role="timer" aria-live="off" aria-label="剩余时间">30:00</div>
+            <div id="clock-label">准备好就开始</div>
+          </div>
+        </div>
+        <p id="message" role="status">放下手机，给自己一段不被打扰的时间。</p>
+        <div class="controls">
+          <button id="toggle" type="button">开始学习</button>
+          <button id="reset" type="button">重置</button>
+        </div>
+        <label class="sound"><input type="checkbox" id="sound" checked>阶段结束时播放提示音</label>
+      </section>
+      <section class="card plan" aria-label="四轮学习计划">
+        <div class="plan-heading"><h2>今天的专注计划</h2><span id="round-count">已完成 0 / 4</span></div>
+        <ol class="rounds">
+          <li class="round active"><span class="round-number">1</span><div><strong>第一轮</strong><small>学习 30 分钟 · 休息 5 分钟</small></div></li>
+          <li class="round"><span class="round-number">2</span><div><strong>第二轮</strong><small>学习 30 分钟 · 休息 5 分钟</small></div></li>
+          <li class="round"><span class="round-number">3</span><div><strong>第三轮</strong><small>学习 30 分钟 · 休息 5 分钟</small></div></li>
+          <li class="round"><span class="round-number">4</span><div><strong>第四轮</strong><small>学习 30 分钟 · 休息 5 分钟</small></div></li>
+        </ol>
+        <div class="summary">
+          <div><strong>120<span>分钟专注</span></strong></div>
+          <div><strong>20<span>分钟休息</span></strong></div>
+          <div><strong>4<span>轮小小进步</span></strong></div>
+        </div>
+      </section>
+    </main>
+    <p class="tip" id="tip">专注小贴士：只做一件事。把突然想到的事情记下来，等休息时再处理。</p>
+    <footer>每轮学习与休息自动衔接，第四轮休息结束后停止。<br>无需登录 · 无需联网 · 进度保存在当前浏览器<br>请保持网页打开；设备休眠或浏览器限制可能影响提示音。</footer>
+  </div>
+  <script>
+    (() => {
+      "use strict";
+      const STUDY = 30 * 60 * 1000;
+      const REST = 5 * 60 * 1000;
+      const KEY = "focus-timer-v1";
+      const $ = id => document.getElementById(id);
+      const fresh = () => ({ stage: 0, remaining: STUDY, running: false, deadline: null, sound: true });
+      let state = fresh();
+      let audio;
+      const duration = stage => stage % 2 === 0 ? STUDY : REST;
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY));
+        if (saved && Number.isInteger(saved.stage) && saved.stage >= 0 && saved.stage <= 8 &&
+            Number.isFinite(saved.remaining) && saved.remaining >= 0 &&
+            saved.remaining <= (saved.stage === 8 ? 0 : duration(saved.stage)) &&
+            typeof saved.running === "boolean" && typeof saved.sound === "boolean" &&
+            (saved.running ? saved.stage < 8 && Number.isFinite(saved.deadline) : saved.deadline === null)) {
+          state = saved;
+        }
+      } catch {}
+
+      function save() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+      }
+
+      function prepareAudio() {
+        if (!state.sound) return;
+        try {
+          const Audio = window.AudioContext || window.webkitAudioContext;
+          if (Audio && !audio) audio = new Audio();
+          if (audio && audio.state === "suspended") audio.resume().catch(() => {});
+        } catch {}
+      }
+
+      function chime() {
+        if (!state.sound || !audio || audio.state !== "running") return;
+        try {
+          [523.25, 659.25, 783.99].forEach((frequency, index) => {
+            const oscillator = audio.createOscillator();
+            const gain = audio.createGain();
+            const start = audio.currentTime + index * 0.2;
+            oscillator.frequency.value = frequency;
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.15, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+            oscillator.connect(gain);
+            gain.connect(audio.destination);
+            oscillator.start(start);
+            oscillator.stop(start + 0.5);
+          });
+        } catch {}
+      }
+
+      function sync(now = Date.now(), notify = true) {
+        if (!state.running) return;
+        let changed = false;
+        // Advance from the original deadline so background throttling cannot extend a session.
+        while (state.stage < 8 && now >= state.deadline) {
+          state.stage++;
+          changed = true;
+          if (state.stage === 8) {
+            state.running = false;
+            state.remaining = 0;
+            state.deadline = null;
+          } else {
+            state.deadline += duration(state.stage);
+          }
+        }
+        if (state.running) state.remaining = Math.max(0, state.deadline - now);
+        if (changed) {
+          save();
+          if (notify) chime();
+        }
+      }
+
+      function render() {
+        const complete = state.stage === 8;
+        const rest = !complete && state.stage % 2 === 1;
+        const round = Math.min(4, Math.floor(state.stage / 2) + 1);
+        const seconds = Math.ceil(state.remaining / 1000);
+        const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+        $("clock").textContent = time;
+        $("progress").setAttribute("stroke-dashoffset", String(691.1504 * (complete ? 1 : 1 - state.remaining / duration(state.stage))));
+        $("phase").textContent = complete ? "四轮完成 · 做得很好" : `第 ${round} 轮 · ${rest ? "休息一下" : "专注学习"}`;
+        $("clock-label").textContent = complete ? "今天的坚持，值得肯定" : state.running ? rest ? "让大脑充充电" : "只专注眼前这一件事" : state.remaining === duration(state.stage) && state.stage === 0 ? "准备好就开始" : "已暂停，按自己的节奏来";
+        $("message").textContent = complete ? "你完成了 120 分钟学习，给努力的自己一个赞。" : rest ? "站起来，喝点水，看看远处。下一轮会自动开始。" : "放下手机，给自己一段不被打扰的时间。";
+        $("toggle").textContent = complete ? "再来四轮" : state.running ? "暂停计时" : state.stage === 0 && state.remaining === STUDY ? "开始学习" : "继续计时";
+        $("round-count").textContent = `已完成 ${Math.floor(state.stage / 2)} / 4`;
+        $("tip").textContent = rest ? "休息小贴士：离开屏幕，伸展肩颈。不刷短视频，让注意力真正休息。" : "专注小贴士：只做一件事。把突然想到的事情记下来，等休息时再处理。";
+        document.querySelectorAll(".round").forEach((item, index) => {
+          const done = state.stage >= (index + 1) * 2;
+          item.classList.toggle("done", done);
+          item.classList.toggle("active", !complete && index === round - 1);
+          item.querySelector(".round-number").textContent = done ? "✓" : index + 1;
+          if (!complete && index === round - 1) item.setAttribute("aria-current", "step");
+          else item.removeAttribute("aria-current");
+        });
+        document.title = complete ? "四轮完成 · 专心" : `${time} · ${rest ? "休息" : "学习"} · 专心`;
+      }
+
+      $("toggle").addEventListener("click", () => {
+        prepareAudio();
+        sync();
+        if (state.stage === 8) state = { ...fresh(), sound: state.sound };
+        if (state.running) {
+          state.running = false;
+          state.deadline = null;
+        } else {
+          state.running = true;
+          state.deadline = Date.now() + state.remaining;
+        }
+        save();
+        render();
+      });
+      $("reset").addEventListener("click", () => {
+        if ((state.running || state.stage > 0 || state.remaining < STUDY) &&
+            !window.confirm("确定重置吗？当前进度会清空，回到第一轮。")) return;
+        state = { ...fresh(), sound: state.sound };
+        save();
+        render();
+      });
+      $("sound").checked = state.sound;
+      $("sound").addEventListener("change", event => {
+        state.sound = event.target.checked;
+        prepareAudio();
+        save();
+      });
+      $("theme").addEventListener("click", () => {
+        document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      });
+      window.addEventListener("pagehide", () => { sync(Date.now(), false); save(); });
+      document.addEventListener("visibilitychange", () => { sync(); render(); });
+      sync(Date.now(), false);
+      render();
+      setInterval(() => { sync(); render(); }, 250);
+    })();
+  </script>
+</body>
+</html>
